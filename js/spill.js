@@ -12,7 +12,7 @@
     g.x = clamp(g.x, min, max);
   }
 
-  /* ================= FANGST (luke 1 og 17) ================= */
+  /* ================= FANGST (luke 1) ================= */
   JK.spill.fangst = (o) => ({
     w: 240, h: 320, hjelp: o.hjelp,
     start(g) { g.x = 120; g.ting = []; g.poeng = 0; g.liv = 3; g.neste = 0.5; g.rist = 0; g.mus = false; },
@@ -339,6 +339,163 @@
         const rot = g.landet ? 12 : (Math.floor(g.t * 30) % 2 ? 14 : 5);
         r(c, x - rot, y - 7, rot * 2, 1, '#dfe9ff');
         r(c, x - 7, y + 6, 14, 1, '#1a1a2e'); r(c, x - 5, y + 5, 1, 1, '#1a1a2e'); r(c, x + 4, y + 5, 1, 1, '#1a1a2e');
+      }
+    };
+  };
+
+  /* ================= NISSESPRINTEN (luke 17) ================= */
+  JK.spill.sprint = () => {
+    const PX = 14, MAAL = 150, GO = 1.6, MAKS = 9.5;
+    const IS = [[38, 46], [78, 87], [116, 124]];
+    const KAKER = [22, 60, 100, 134];
+    const VENSTRE = ['ArrowLeft', 'a', 'A'], HOYRE = ['ArrowRight', 'd', 'D'];
+    const paaIs = (d) => IS.some(([a, b]) => d >= a && d <= b);
+    const sek = (t) => t.toFixed(1).replace('.', ',');
+    const skrift = (c, tekst, x, y, str, farge) => {
+      c.font = str + 'px "Press Start 2P", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#0b1026'; c.fillText(tekst, x + 1, y + 1); c.fillStyle = farge; c.fillText(tekst, x, y);
+    };
+    return {
+      w: 320, h: 200,
+      hjelp: 'Trykk så fort du kan på skjermen (bruk gjerne begge tomlene!) – eller veksle mellom ← og → på tastaturet. Ta igjen sleden før den letter! Pepperkaker gir turbo. Men på isen må du slutte å trykke og bare gli – ellers går du på trynet.',
+      start(g) {
+        g.d = 0; g.v = 0; g.fall = 0; g.sd = 24; g.sv = 0; g.sy = 0; g.side = null;
+        g.kaker = KAKER.slice(); g.slutt = null; g.melding = ''; g.mt = 0; g.puff = []; g.steg = 0;
+      },
+      si(g, tekst) { g.melding = tekst; g.mt = 1.1; },
+      tramp(g) {
+        if (g.slutt) return;
+        if (g.t < GO) {
+          if (!g.fall) { g.fall = GO - g.t + 0.8; this.si(g, 'Tjuvstart!'); JK.lyd.feil(); }
+          return;
+        }
+        if (g.fall > 0) return;
+        if (paaIs(g.d)) { g.fall = 0.9; g.v = Math.max(g.v * 0.3, 2.5); this.si(g, 'Au! Glatt!'); JK.lyd.feil(); return; }
+        g.v = Math.min(g.v + 1.15, Math.max(g.v, MAKS));
+        g.steg++;
+        JK.tone(180 + Math.random() * 80, 0.03, 'square', 0.025);
+        g.puff.push({ x: g.d * PX - 6, y: 167, vx: -20 - Math.random() * 30, t: 0.35 });
+      },
+      trykk(g) { this.tramp(g); },
+      tast(g, k) {
+        const side = VENSTRE.includes(k) ? 'v' : HOYRE.includes(k) ? 'h' : null;
+        if (!side) return;
+        if (side === g.side && g.t >= GO && !g.fall) { this.si(g, 'Veksle ← →'); return; }
+        g.side = side;
+        this.tramp(g);
+      },
+      oppdater(g, dt) {
+        const rt = g.t - GO;
+        g.mt -= dt;
+        for (const p of g.puff) { p.t -= dt; p.x += p.vx * dt; }
+        g.puff = g.puff.filter((p) => p.t > 0);
+
+        if (g.slutt) {
+          const s = g.slutt;
+          s.t -= dt;
+          g.sv += 3 * dt; g.sd += g.sv * dt; g.sy += 45 * dt;
+          if (s.vunnet) g.d = g.sd;
+          else { g.v -= g.v * 2 * dt; g.d += g.v * dt; }
+          if (s.t <= 0) s.vunnet ? g.vinn(s.msg) : g.tap(s.msg);
+          return;
+        }
+
+        g.fall = Math.max(0, g.fall - dt);
+        const is = paaIs(g.d);
+        g.v -= g.v * (is ? 0.12 : 1.0) * dt;
+        if (is) g.v = Math.max(g.v, 2.5); // glir alltid av isen
+        g.d += g.v * dt;
+        for (let i = g.kaker.length - 1; i >= 0; i--) {
+          if (g.d >= g.kaker[i]) { g.kaker.splice(i, 1); g.v += 3; this.si(g, 'Turbo!'); JK.lyd.pling(); }
+        }
+        if (rt > 0) { g.sv = Math.min(1, rt / 1.5) * (5.1 + 0.05 * rt); g.sd += g.sv * dt; }
+
+        const avstand = Math.max(0, g.sd - g.d - 1.2);
+        g.hud('⏱ ' + sek(Math.max(0, rt)) + '   Sleden: ' + Math.ceil(avstand) + ' m foran');
+        if (avstand <= 0) {
+          const rek = JK.data.rekord || (JK.data.rekord = {});
+          const ny = !rek.sprint || rt < rek.sprint;
+          if (ny) { rek.sprint = rt; JK.lagre(); }
+          g.slutt = { vunnet: true, t: 1.5, msg: 'Du rakk sleden på ' + sek(rt) + ' sekunder!' + (ny ? ' Ny rekord!' : ' (Rekorden din er ' + sek(rek.sprint) + ')') };
+          JK.lyd.hopp();
+        } else if (g.sd >= MAAL) {
+          g.slutt = { vunnet: false, t: 1.5, msg: 'Sleden lettet uten deg! Du var ' + Math.ceil(avstand) + ' meter unna.' };
+        }
+      },
+      tegn(g, c) {
+        JK.natt(c, 320, 200, 118);
+        const cam = g.d * PX - 100;
+        // Fjell og skog i bakgrunnen
+        for (let i = 0; i < 6; i++) {
+          const x = ((i * 90 - cam * 0.12) % 540 + 540) % 540 - 90;
+          for (let y = 0; y < 40; y++) r(c, x + 45 - y, 78 + y, y * 2, 1, y < 6 ? '#dfe9ff' : '#1c2748');
+        }
+        for (let i = 0; i < 9; i++) {
+          const x = ((i * 55 - cam * 0.45) % 495 + 495) % 495 - 40;
+          for (let y = 0; y < 24; y++) r(c, x - y * 0.35, 100 + y, y * 0.7 + 1, 1, y % 8 < 2 ? '#eaf1ff' : '#17492d');
+        }
+        // Løypa
+        r(c, 0, 146, 320, 26, '#d3def6'); r(c, 0, 146, 320, 1, '#b7c6ea'); r(c, 0, 171, 320, 1, '#b7c6ea');
+        for (let i = 0; i < 14; i++) r(c, ((i * 31 - cam) % 434 + 434) % 434 - 30, 152 + (i % 3) * 7, 8, 1, '#c3d0ee');
+        c.font = '6px "Press Start 2P", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        for (let m = Math.max(10, Math.ceil(cam / PX / 10) * 10); m < MAAL && m * PX - cam < 340; m += 10) {
+          const x = m * PX - cam;
+          r(c, x, 130, 1, 16, '#6b7aa8'); c.fillStyle = '#fff'; c.fillText(m, x, 126);
+        }
+        for (const [a, b] of IS) {
+          const x0 = a * PX - cam, w = (b - a) * PX;
+          if (x0 > 330 || x0 + w < -10) continue;
+          r(c, x0, 147, w, 24, '#9fd8f5'); r(c, x0, 147, w, 1, '#e8f7ff');
+          for (let i = 0; i < w / 18; i++) r(c, x0 + 6 + i * 18 + (i % 2) * 5, 152 + (i % 3) * 6, 7, 1, '#fff');
+          emo(c, '⚠️', x0 - 18, 137, 11);
+        }
+        const fx = MAAL * PX - cam;
+        if (fx < 360) { r(c, fx, 104, 2, 42, '#8a5a34'); r(c, fx - 30, 104, 32, 12, '#d6403a'); c.fillStyle = '#fff'; c.fillText('AVGANG', fx - 14, 110); }
+        for (const k of g.kaker) emo(c, '🍪', k * PX - cam, 158, 12);
+        for (const p of g.puff) r(c, p.x - cam, p.y - (0.35 - p.t) * 18, 2, 2, '#fff');
+
+        // Sleden
+        const sx = g.sd * PX - cam, sy = 156 - g.sy;
+        if (sx < 360) {
+          emo(c, '🦌', sx + 46, sy - 4, 18, true); emo(c, '🦌', sx + 28, sy - 4, 18, true);
+          r(c, sx + 9, sy - 1, 14, 1, '#d9c7a0');
+          emo(c, '🛷', sx, sy + 2, 22, true);
+          if (g.slutt && g.slutt.vunnet) emo(c, '🎅', sx - 2, sy - 8, 14);
+        } else {
+          skrift(c, '🛷 ' + Math.ceil(g.sd - g.d) + ' m ➜', 270, 138, 7, '#ffd75e');
+        }
+
+        // Nissen
+        if (!(g.slutt && g.slutt.vunnet)) {
+          const x = Math.round(g.d * PX - cam);
+          if (g.fall > 0 && g.t >= GO) {
+            r(c, x - 10, 161, 15, 7, '#d6403a'); r(c, x - 4, 161, 2, 7, '#1a1a2e');
+            emo(c, '🎅', x + 10, 162, 14); emo(c, '💫', x + 8, 148 + Math.sin(g.t * 10) * 2, 12);
+          } else {
+            const gli = paaIs(g.d) || g.v < 0.4;
+            const fot = gli ? 0 : (Math.floor(g.d * 2.4) % 2 ? 3 : -3);
+            const bob = gli ? 0 : Math.abs(Math.sin(g.d * 2.4 * Math.PI / 2)) * 2;
+            r(c, x - 3 + fot, 160, 3, 7, '#1a1a2e'); r(c, x + 1 - fot, 160, 3, 7, '#1a1a2e');
+            r(c, x - 6, 149 - bob, 12, 12, '#d6403a'); r(c, x - 6, 155 - bob, 12, 2, '#1a1a2e'); r(c, x - 1, 155 - bob, 2, 2, '#ffd75e');
+            emo(c, '🎅', x, 142 - bob, 16);
+          }
+        }
+
+        // Kart over løypa
+        r(c, 20, 8, 280, 2, '#6b7aa8'); r(c, 299, 4, 2, 10, '#ffd75e');
+        r(c, 20 + Math.min(1, g.sd / MAAL) * 278, 6, 5, 5, '#ffd75e');
+        r(c, 20 + Math.min(1, g.d / MAAL) * 278, 5, 5, 7, '#d6403a');
+
+        // Fartsmåler
+        r(c, 10, 182, 82, 9, '#0b1026');
+        r(c, 11, 183, Math.min(1, g.v / MAKS) * 80, 7, g.v >= g.sv ? '#3fae5a' : '#d6403a');
+        r(c, 11 + Math.min(1, g.sv / MAKS) * 80, 181, 1, 11, '#ffd75e');
+        c.font = '6px "Press Start 2P", monospace'; c.textAlign = 'left'; c.fillStyle = '#1a2242'; c.fillText('FART', 96, 187);
+
+        if (g.tilstand !== 'spill') return;
+        if (g.t < GO + 0.6) skrift(c, g.t < 0.8 ? 'KLAR…' : g.t < GO ? 'FERDIG…' : 'GÅ!', 160, 62, 16, g.t < GO ? '#fff' : '#ffd75e');
+        else if (g.steg < 6 && !g.slutt) skrift(c, 'TRYKK!  ← → ← →', 160, 62, 9, '#fff');
+        if (g.mt > 0) skrift(c, g.melding, 160, 84 - (1.1 - g.mt) * 8, 9, '#ffd75e');
       }
     };
   };

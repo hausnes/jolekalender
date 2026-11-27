@@ -130,12 +130,8 @@ window.KALENDER = {
       intro: 'Mayday, mayday! Tre nisser har drevet til havs på hvert sitt isflak. Fly ut med redningshelikopteret og hent dem hjem.'
     },
     {
-      dag: 17, tittel: 'Carbonara-kokken', ikon: '🍝', type: 'spill', spill: 'fangst',
-      intro: 'Ekte carbonara lages av egg, bacon, ost, pepper og pasta. Ikke fløte. Og i hvert fall ikke ananas.',
-      oppsett: {
-        spiller: '🍲', gode: ['🥚', '🥓', '🧀', '🍝', '🧂'], onde: ['🍍', '🍦', '🧦'], maal: 25, navn: 'Ingredienser',
-        hjelp: 'Fang 25 ekte carbonara-ingredienser i gryta. Styr unna ananas, is og sokker – tre feil, og middagen er ødelagt!'
-      }
+      dag: 17, tittel: 'Nissesprinten', ikon: '🏃', type: 'spill', spill: 'sprint',
+      intro: 'Nissen har forsovet seg! Reinsdyrene har allerede satt i gang sleden, og snart letter den – uten sjefen. Løp, nisse, løp!'
     },
     {
       dag: 18, tittel: 'Tur- og sportsquiz', ikon: '⛰️', type: 'quiz', krav: 7,
